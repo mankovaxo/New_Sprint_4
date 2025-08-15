@@ -14,65 +14,52 @@ import static org.junit.jupiter.api.Assertions.*;
 public class CreateOrderTest {
     private WebDriver driver;
 
-    @BeforeEach
-    public void init() {
+    public static WebDriver setupDriver() {
         WebDriverManager.chromedriver().setup();
         ChromeOptions options = new ChromeOptions();
         options.setCapability("se:cdpVersion", "118");
         options.addArguments("--remote-allow-origins=*");
         options.addArguments("--no-sandbox", "--headless", "--disable-dev-shm-usage");
-        driver = new ChromeDriver(options);
+        return new ChromeDriver(options);
+    }
+
+    @BeforeEach
+    public void init() {
+        driver = setupDriver();
     }
 
     public static Object[][] testData() {
         return new Object[][] {
-                {"Иван", "Игорев", "ул. Достоевского", 1, "Бульвар Рокоссовского", "+79173320401", "02.05.2025", "сутки"},
-                {"Игорь", "Иванов", "ул. Селениума", 2, "Черкизовская", "+79173320402", "03.04.2025", "двое суток"}
+                {"Иван", "Игорев", "ул. Достоевского", 1, "Бульвар Рокоссовского", "+79173320401", "02.05.2025", "сутки", true},
+                {"Игорь", "Иванов", "ул. Селениума", 2, "Черкизовская", "+79173320402", "03.04.2025", "двое суток", true},
+                {"Иван", "Игорев", "ул. Достоевского", 1, "Бульвар Рокоссовского", "+79173320401", "02.05.2025", "сутки", false},
+                {"Игорь", "Иванов", "ул. Селениума", 2, "Черкизовская", "+79173320402", "03.04.2025", "двое суток", false}
         };
     }
 
     @ParameterizedTest
     @MethodSource("testData")
-    public void createOrderWithUpperButtonTest(String name, String surname, String address,
-                                           int metroNumber, String metroStation,
-                                           String telephoneNumber, String date, String duration) {
-        performOrderTest(name, surname, address, metroNumber, metroStation,
-                telephoneNumber, date, duration, true);
-    }
+    public void createOrderTest(String name, String surname, String address,
+                                int metroNumber, String metroStation,
+                                String telephoneNumber, String date, String duration,
+                                boolean useUpperButton) {
+        MainPage mainPage = new MainPage(driver);
+        mainPage.open();
+        mainPage.closeCookiePopUpWindow();
 
-    @ParameterizedTest
-    @MethodSource("testData")
-    public void createOrderWithLowerButtonTest(String name, String surname, String address,
-                                           int metroNumber, String metroStation,
-                                           String telephoneNumber, String date, String duration) {
-        performOrderTest(name, surname, address, metroNumber, metroStation,
-                telephoneNumber, date, duration, false);
-    }
-
-    private void performOrderTest(String name, String surname, String address,
-                                  int metroNumber, String metroStation,
-                                  String telephoneNumber, String date, String duration,
-                                  boolean useUpperButton) {
-        try {
-            MainPage mainPage = new MainPage(driver);
-            mainPage.open().closeCookiePopUpWindow();
-
-            if (useUpperButton) {
-                mainPage.clickUpperOrderButton();
-            } else {
-                mainPage.clickLowerOrderButton();
-            }
-
-            OrderForm orderForm = new OrderForm(driver);
-            orderForm.fieldFirstFormForOrder(name, surname, address, metroNumber, metroStation, telephoneNumber)
-                    .clickNextButton()
-                    .fieldSecondFormForOrder(date, duration)
-                    .clickOrderButton();
-
-            verifyOrderConfirmation();
-        } catch (Exception e) {
-            fail("Тест упал с ошибкой: " + e.getMessage());
+        if (useUpperButton) {
+            mainPage.clickUpperOrderButton();
+        } else {
+            mainPage.clickLowerOrderButton();
         }
+
+        OrderForm orderForm = new OrderForm(driver);
+        orderForm.fieldFirstFormForOrder(name, surname, address, metroNumber, metroStation, telephoneNumber)
+                .clickNextButton()
+                .fieldSecondFormForOrder(date, duration)
+                .clickOrderButton();
+
+        verifyOrderConfirmation();
     }
 
     private void verifyOrderConfirmation() {
@@ -85,7 +72,6 @@ public class CreateOrderTest {
 
         String statusText = successWindow.getStatusOrderText();
         System.out.println("Текст статуса заказа: " + statusText);
-
         assertTrue(successWindow.checkOrderState(),
                 "Не удалось подтвердить статус заказа. Текст: " + statusText);
     }
